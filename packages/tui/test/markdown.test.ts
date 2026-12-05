@@ -71,6 +71,15 @@ test("lists nest and hang their lines; tasks show their state; quotes have a bar
   )
 })
 
+test("quotes and lists nested thousands deep lay out without overflowing the stack", () => {
+  for (const source of [`${"> ".repeat(5000)}deep`, `${"- ".repeat(5000)}deep`]) {
+    const text = render(source)
+      .join("")
+      .replace(/[│•◦▪>\-\s]/g, "")
+    assert.equal(text, "deep", source.slice(0, 4))
+  }
+})
+
 test("code blocks keep their spaces and break anywhere; tables fit their width", () => {
   assert.deepEqual(render("```ts\nif (a) {\n    b()\n}\n```", 12), [
     "  if (a) {",
