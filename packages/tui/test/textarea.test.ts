@@ -72,6 +72,15 @@ test("a line's edits stay on it, and the arrows and Backspace cross line breaks"
   assert.equal(state.value, "")
 })
 
+test("typing at the very start goes before a leading line break", () => {
+  const { app, state } = textarea({ defaultValue: "\nabc" })
+  for (let step = 0; step < 4; step++) {
+    app.press("left")
+  }
+  app.type("x")
+  assert.equal(state.value, "x\nabc")
+})
+
 test("Up and Down keep their column across rows, and leave the first and last row to the app", () => {
   let history = 0
   const app = createTestApp({
