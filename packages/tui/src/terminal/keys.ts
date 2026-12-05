@@ -367,7 +367,9 @@ function createKeyReader() {
       if (pasting) {
         const close = chunk.indexOf(PASTE_END, index)
         if (close < 0) {
-          pasted += chunk.slice(index)
+          const kept = Math.max(index, chunk.length - PASTE_END.length + 1)
+          pasted += chunk.slice(index, kept)
+          held = chunk.slice(kept)
           break
         }
         keys.push(key("paste", pasted + chunk.slice(index, close)))
