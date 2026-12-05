@@ -44,6 +44,7 @@ const QUOTE_LINE = /^ {0,3}> ?(.*)$/
 const ITEM = /^( {0,12})([-*+]|\d{1,9}[.)])(\s+(.*))?$/
 const TABLE_DIVIDER = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/
 const BULLETS = ["•", "◦", "▪"]
+const NESTING_LIMIT = 32
 
 /** Adds `items` to the end of `list`, one at a time. */
 function append<T>(list: T[], items: readonly T[]) {
@@ -424,7 +425,13 @@ function createMarkdown(styles: Styles, theme: Theme = defaultTheme) {
     return out
   }
 
-  function blocks(source: readonly string[], columns: number, depth: number): Line[] {
+  function blocks(
+    source: readonly string[],
+    columns: number,
+    depth: number,
+    nesting: number,
+  ): Line[] {
+    const nests = nesting < NESTING_LIMIT
     const out: Line[] = []
     // Blocks are a blank row apart; inside a list item, only where the source had a blank line.
     let blank = false
@@ -474,7 +481,7 @@ function createMarkdown(styles: Styles, theme: Theme = defaultTheme) {
         index++
         continue
       }
-      if (QUOTE_LINE.test(line)) {
+      if (nests && QUOTE_LINE.test(line)) {
         const body: string[] = []
         while (index < source.length && (source[index] ?? "").trim()) {
           const quoted = QUOTE_LINE.exec(source[index] ?? "")
@@ -483,7 +490,7 @@ function createMarkdown(styles: Styles, theme: Theme = defaultTheme) {
         }
         gap()
         const bar = { text: "│ ", style: styleOf(MUTED) }
-        const inner = blocks(body, columns - 2, depth).map((row) =>
+        const inner = blocks(body, columns - 2, depth, nesting + 1).map((row) =>
           row.map((span) => ({
             text: span.text,
             style: span.style === 0 ? styleOf(MUTED) : span.style,
@@ -492,7 +499,7 @@ function createMarkdown(styles: Styles, theme: Theme = defaultTheme) {
         append(out, prefixed(inner, bar, bar))
         continue
       }
-      const item = ITEM.exec(line)
+      const item = nests ? ITEM.exec(line) : null
       if (item) {
         gap()
         const indent = (item[1] ?? "").length
@@ -533,7 +540,7 @@ function createMarkdown(styles: Styles, theme: Theme = defaultTheme) {
             index++
           }
           const width = widthOf(marker) + 1
-          const inner = blocks(body, columns - width, depth + 1)
+          const inner = blocks(body, columns - width, depth + 1, nesting + 1)
           append(
             out,
             prefixed(
@@ -602,7 +609,7 @@ function createMarkdown(styles: Styles, theme: Theme = defaultTheme) {
       if (known) {
         return known
       }
-      const lines = blocks(source.replace(/\r\n?/g, "\n").split("\n"), Math.max(4, columns), 0)
+      const lines = blocks(source.replace(/\r\n?/g, "\n").split("\n"), Math.max(4, columns), 0, 0)
       // Old layouts go once there are many: after a resize, every message is laid out again.
       if (cache.size >= 2000) {
         cache.clear()
